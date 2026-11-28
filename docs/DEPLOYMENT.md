@@ -27,6 +27,12 @@ For these WordPress stores, prepare releases from a local checkout and send them
 
 Use authenticated WordPress and WooCommerce content APIs with separate credentials for product and article workflows. Content credentials belong to the store and should be kept separate from hosting access. Custom catalog-field automation needs its own review before use.
 
+### Local FTPS automation
+
+Run `python scripts/deploy-ftps.py` from the shared checkout after packaging. It validates both ZIPs against the release manifest and prints the managed files without connecting. For an authorized staging upload, add `--apply --host <host> --user <user> --root <account-relative-path>`. The script prompts for the password. It uses explicit FTPS with certificate verification. The default port is 21, and `--port` selects the provider's configured port.
+
+Both components and all destination directories must already exist. The host must allow protected data transfers, file size checks, and renaming over existing files. The script checks directories before it starts writing, then transfers each file under a temporary name and renames it after checking its size. The release as a whole is not atomic. Use a backup and test staging before production. Extra remote files are retained. For an exact rollback or removals, reinstall the previous ZIPs through WordPress Admin or use the hosting panel. Deploy each child theme separately from its own repository.
+
 
 ## Read-only staging preflight
 
