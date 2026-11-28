@@ -15,19 +15,18 @@ Use managed WordPress hosting with HTTPS, staging, automated database/file backu
 
 Exclude cart, checkout, account, add-to-cart requests, WooCommerce sessions, and authenticated traffic from full-page/CDN caching. Verify the host's rules, including custom page slugs. Use payment sandbox credentials and disabled/search-blocked indexing on staging; prevent staging email going to real customers. Remove production indexing restrictions at launch.
 
-GitHub is the source repository. A manual deployment workflow is available for the shared theme and plugin. Each store needs its own hosting configuration before the workflow can connect. The local demo is separate from hosted staging.
+## Local builder releases
 
-## Deploy shared WordPress code from GitHub
+Iran Ink Market separates builder access from content editing. Its builder packages changes locally, with a dedicated receiver for limited theme uploads and the hosting provider's cPanel tools for broader file operations. Its separate management API handles products and articles.
 
-The **Deploy shared WordPress code** workflow is available under Actions on `main`. It uses the host's SSH access and reads files from a committed revision of this repository. It syncs only `wp-content/themes/wp-main-theme` and `wp-content/plugins/wp-store-catalog`. Install both packages on the target first. Child themes still deploy from their respective store repositories.
+For these WordPress stores, prepare releases from a local checkout and send them to the host using its existing WordPress dashboard or hosting control panel. A repository push records the source. It does not trigger a hosting connection.
 
-1. Create the GitHub environment that matches the workflow target, such as `tattoomato-staging`. Restrict deployments to `main` and set production reviewers where available. Use a separate hosting deploy account and key for each target, with writes limited to the two managed directories. The SSH host needs `rsync`, `realpath`, and those directories at their actual paths without symbolic links.
-2. Set environment variables `DEPLOY_HOST`, `DEPLOY_USER`, `WP_ROOT` and optionally `DEPLOY_PORT` (defaults to 22). `WP_ROOT` is the absolute WordPress installation directory. Add environment secrets `DEPLOY_KEY` (the SSH private key) and `DEPLOY_KNOWN_HOSTS` (the host entry verified with the provider, including `[host]:port` for a non-default port). Keep these secrets per environment.
-3. Dispatch the workflow with **Apply changes** unchecked to preview the file changes. Leave **Remove files absent from the release** unchecked to retain extra files. Check it when an intentional deletion or rollback requires an exact code sync. Keep store customization outside the two managed directories.
-4. After checking the plan and taking a backup, dispatch the same full release SHA with **Apply changes** checked. Both directories are checked before transfers. File replacements are delayed until each directory's transfer is complete. The two directories update separately, so rerun or roll back both if a transfer fails. Run the staging preflight and check the store before deploying the same SHA to production.
-5. For rollback, dispatch the last known good SHA from `main` with removal enabled so files added by the newer release are removed. A code rollback does not reverse database migrations. Keep the host backup for recovery.
+1. Run `./scripts/package.ps1` for the current committed parent theme and catalog plugin, or `./scripts/package.ps1 -ReleaseCommit <sha>` for a specific prior release. It writes both ZIPs and a checksum manifest under `dist/`. Package the brand child theme from its own repository.
+2. Back up the target. On staging, use WordPress **Appearance → Themes → Add New → Upload Theme** and **Plugins → Add New → Upload Plugin**, choosing replacement when WordPress prompts. Use the corresponding ZIP for each component. If uploads are restricted, use the hosting provider's authorized package installation or file-management tools.
+3. Verify the storefront before installing the same packages on production. To roll back code, reinstall the prior release archives. Restore a database backup only if required and after accounting for any new orders.
 
-To trigger the workflow from an API client, use GitHub's [workflow dispatch endpoint](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event) with `ref` set to `main` and the same `target`, `release`, `apply`, and `prune` inputs. A fine-grained token needs Actions write access to this repository. The hosting key stays in its GitHub environment.
+Use authenticated WordPress and WooCommerce content APIs with separate credentials for product and article workflows. Content credentials belong to the store and should be kept separate from hosting access. Custom catalog-field automation needs its own review before use.
+
 
 ## Read-only staging preflight
 
