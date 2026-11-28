@@ -15,7 +15,19 @@ Use managed WordPress hosting with HTTPS, staging, automated database/file backu
 
 Exclude cart, checkout, account, add-to-cart requests, WooCommerce sessions, and authenticated traffic from full-page/CDN caching. Verify the host's rules, including custom page slugs. Use payment sandbox credentials and disabled/search-blocked indexing on staging; prevent staging email going to real customers. Remove production indexing restrictions at launch.
 
-GitHub is the source repository. No hosting or automated production deployment is configured. No staging URL, credentials, domain or Zarinpal merchant configuration has been supplied, so hosted deployment cannot be completed by this repository alone. Do not substitute the local demo for production staging.
+GitHub is the source repository. A manual deployment workflow is available for the shared theme and plugin. Each store needs its own hosting configuration before the workflow can connect. The local demo is separate from hosted staging.
+
+## Deploy shared WordPress code from GitHub
+
+The **Deploy shared WordPress code** workflow is available under Actions on `main`. It uses the host's SSH access and reads files from a committed revision of this repository. It syncs only `wp-content/themes/wp-main-theme` and `wp-content/plugins/wp-store-catalog`. Install both packages on the target first. Child themes still deploy from their respective store repositories.
+
+1. Create the GitHub environment that matches the workflow target, such as `tattoomato-staging`. Restrict deployments to `main` and set production reviewers where available. Use a separate hosting deploy account and key for each target, with writes limited to the two managed directories. The SSH host needs `rsync`, `realpath`, and those directories at their actual paths without symbolic links.
+2. Set environment variables `DEPLOY_HOST`, `DEPLOY_USER`, `WP_ROOT` and optionally `DEPLOY_PORT` (defaults to 22). `WP_ROOT` is the absolute WordPress installation directory. Add environment secrets `DEPLOY_KEY` (the SSH private key) and `DEPLOY_KNOWN_HOSTS` (the host entry verified with the provider, including `[host]:port` for a non-default port). Keep these secrets per environment.
+3. Dispatch the workflow with **Apply changes** unchecked to preview the file changes. Leave **Remove files absent from the release** unchecked to retain extra files. Check it when an intentional deletion or rollback requires an exact code sync. Keep store customization outside the two managed directories.
+4. After checking the plan and taking a backup, dispatch the same full release SHA with **Apply changes** checked. Both directories are checked before transfers. File replacements are delayed until each directory's transfer is complete. The two directories update separately, so rerun or roll back both if a transfer fails. Run the staging preflight and check the store before deploying the same SHA to production.
+5. For rollback, dispatch the last known good SHA from `main` with removal enabled so files added by the newer release are removed. A code rollback does not reverse database migrations. Keep the host backup for recovery.
+
+To trigger the workflow from an API client, use GitHub's [workflow dispatch endpoint](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event) with `ref` set to `main` and the same `target`, `release`, `apply`, and `prune` inputs. A fine-grained token needs Actions write access to this repository. The hosting key stays in its GitHub environment.
 
 ## Read-only staging preflight
 

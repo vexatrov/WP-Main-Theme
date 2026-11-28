@@ -1,0 +1,59 @@
+name: Deploy shared WordPress code
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Store environment
+        required: true
+        type: choice
+        options:
+          - tattoomato-staging
+          - tattooishop-staging
+          - collection-eyelash-staging
+          - tattoomato-production
+          - tattooishop-production
+          - collection-eyelash-production
+      release:
+        description: Full commit SHA from main (blank uses the dispatched main commit)
+        type: string
+      apply:
+        description: Apply changes (unchecked previews the file changes)
+        type: boolean
+        default: false
+      prune:
+        description: Remove files absent from the release in the two managed directories
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      contains(fromJSON('["tattoomato-staging","tattooishop-staging","collection-eyelash-staging","tattoomato-production","tattooishop-production","collection-eyelash-production"]'), inputs.target)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ inputs.target }}
+    concurrency:
+      group: wordpress-${{ inputs.target }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Sync release over SSH
+        env:
+          RELEASE_SHA: ${{ inputs.release || github.sha }}
+          APPLY: ${{ inputs.apply }}
+          PRUNE: ${{ inputs.prune }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          WP_ROOT: ${{ vars.WP_ROOT }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: bash scripts/deploy-wordpress.sh
