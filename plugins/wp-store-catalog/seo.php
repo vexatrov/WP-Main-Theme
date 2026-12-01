@@ -14,6 +14,7 @@ function wpmain_catalog_seo_filter_key( $key ) {
 function wpmain_catalog_seo_noindex() {
 	if ( is_search() || is_404() || ( function_exists( 'is_cart' ) && is_cart() ) || ( function_exists( 'is_checkout' ) && is_checkout() ) || ( function_exists( 'is_account_page' ) && is_account_page() ) ) { return true; }
 	$post = is_singular() ? wpmain_catalog_seo_public_post( get_queried_object_id() ) : null;
+	if ( is_singular() && ! $post ) { return true; }
 	if ( $post && has_shortcode( $post->post_content, 'woocommerce_order_tracking' ) ) { return true; }
 	foreach ( array_keys( $_GET ) as $key ) {
 		if ( wpmain_catalog_seo_filter_key( $key ) ) { return true; }
@@ -70,6 +71,8 @@ function wpmain_catalog_seo_description( $post = null ) {
 	}
 	if ( ! trim( wp_strip_all_tags( strip_shortcodes( (string) $text ) ) ) && is_front_page() ) { $text = get_theme_mod( 'wpmain_hero_description', '' ); }
 	if ( ! trim( wp_strip_all_tags( strip_shortcodes( (string) $text ) ) ) ) { $text = get_bloginfo( 'description' ); }
+	// Preserve word boundaries when adjacent content blocks have no intervening whitespace.
+	$text = preg_replace( '~<(?:br\b[^>]*|/(?:p|div|h[1-6]|li|section|td|th|tr))>~i', ' ', $text );
 	$text = html_entity_decode( wp_strip_all_tags( strip_shortcodes( $text ), true ), ENT_QUOTES, get_bloginfo( 'charset' ) ?: 'UTF-8' );
 	$text = trim( preg_replace( '/\s+/u', ' ', $text ) ?? '' );
 	return wp_html_excerpt( $text, 160, '…' );
@@ -91,7 +94,8 @@ function wpmain_catalog_seo_value( $key ) {
 		$post = wpmain_catalog_seo_page();
 		$value = $post ? get_post_meta( $post->ID, '_wpmain_seo_' . $key, true ) : '';
 	}
-	return is_scalar( $value ) ? (string) $value : '';
+	$value = is_scalar( $value ) ? (string) $value : '';
+	return '' !== $value ? $value : (string) apply_filters( 'wpmain_catalog_seo_default_value', '', $key );
 }
 
 add_filter( 'document_title_parts', static function ( $parts ) {
@@ -120,11 +124,11 @@ function wpmain_catalog_seo_head() {
 	if ( ! $url ) { return; }
 	$description = wpmain_catalog_seo_description( $post );
 	$title = wp_get_document_title();
-	$image = wpmain_catalog_seo_image( $post ?: wpmain_catalog_seo_page() );
+	$image = apply_filters( 'wpmain_catalog_seo_social_image', wpmain_catalog_seo_image( $post ?: wpmain_catalog_seo_page() ) );
 	// Core owns singular canonicals, including multi-page posts.
 	if ( ! is_singular() ) { echo '<link rel="canonical" href="' . esc_url( $url ) . '" />' . "\n"; }
 	if ( $description ) { echo '<meta name="description" content="' . esc_attr( $description ) . '" />' . "\n"; }
-	$properties = array( 'og:type' => $post && 'post' === $post->post_type ? 'article' : 'website', 'og:title' => $title, 'og:url' => $url, 'og:site_name' => get_bloginfo( 'name' ) );
+	$properties = array( 'og:type' => $post && 'post' === $post->post_type ? 'article' : 'website', 'og:locale' => get_locale(), 'og:title' => $title, 'og:url' => $url, 'og:site_name' => get_bloginfo( 'name' ) );
 	if ( $description ) { $properties['og:description'] = $description; }
 	if ( $image ) { $properties['og:image'] = $image; }
 	foreach ( $properties as $property => $value ) { echo '<meta property="' . esc_attr( $property ) . '" content="' . ( in_array( $property, array( 'og:url', 'og:image' ), true ) ? esc_url( $value ) : esc_attr( $value ) ) . '" />' . "\n"; }
@@ -136,7 +140,9 @@ function wpmain_catalog_seo_head() {
 add_action( 'wp_head', 'wpmain_catalog_seo_head', 5 );
 
 function wpmain_catalog_seo_sitemap( $args, $post_type ) {
-	if ( 'page' !== $post_type || ! wpmain_catalog_seo_enabled() || ! function_exists( 'wc_get_page_id' ) ) { return $args; }
+	if ( ! wpmain_catalog_seo_enabled() ) { return $args; }
+	$args['has_password'] = false;
+	if ( 'page' !== $post_type || ! function_exists( 'wc_get_page_id' ) ) { return $args; }
 	$exclude = isset( $args['post__not_in'] ) ? (array) $args['post__not_in'] : array();
 	foreach ( array( 'cart', 'checkout', 'myaccount' ) as $page ) {
 		$id = (int) wc_get_page_id( $page );

@@ -49,6 +49,7 @@ function is_shop() { return flag( 'shop' ); }
 function get_taxonomy( $name ) { return (object) array( 'query_var' => 'product_cat' ); }
 function get_post( $id ) { return $GLOBALS['posts'][ $id ] ?? null; }
 function get_option( $key ) { return $GLOBALS['options'][ $key ] ?? ''; }
+function get_locale() { return 'fa_IR'; }
 function get_bloginfo( $key ) { return array( 'charset' => 'UTF-8', 'description' => 'Real store tagline.', 'name' => 'Store & Supplies' )[ $key ] ?? ''; }
 function wp_strip_all_tags( $text, $remove = false ) { return strip_tags( $text ); }
 function strip_shortcodes( $text ) { return preg_replace( '/\[private\].*?\[\/private\]/s', '', $text ); }
@@ -115,6 +116,12 @@ $html = head();
 check( ! str_contains( $html, 'rel="canonical"' ), 'Core singular canonical is not duplicated.' );
 check( str_contains( $html, 'A &quot;pen&quot; &amp; ink' ), 'Description is HTML escaped.' );
 check( str_contains( $html, 'og:image' ) && str_contains( $html, 'real.jpg' ), 'A real product thumbnail is used.' );
+$GLOBALS['posts'][1]->post_excerpt = '<p>First.</p><h2>Second</h2><p>Third</p>';
+check( str_contains( head(), 'First. Second Third' ), 'Adjacent HTML blocks retain their word boundaries.' );
+check( str_contains( head(), 'property="og:locale" content="fa_IR"' ), 'Social locale follows WordPress.' );
+$GLOBALS['overrides']['wpmain_catalog_seo_social_image'] = 'https://shop.invalid/share.png';
+check( str_contains( head(), 'share.png' ), 'The brand may select an alternate sharing image.' );
+unset( $GLOBALS['overrides']['wpmain_catalog_seo_social_image'] );
 foreach ( array( 2, 3, 4, 100 ) as $id ) {
 	$GLOBALS['context']['id'] = $id; check( '' === head(), 'Private, draft, protected and missing posts never leak metadata.' );
 }
@@ -123,7 +130,7 @@ $GLOBALS['context'] = array( 'home' => true );
 check( str_contains( head(), 'Our real published journal.' ), 'Posts-page description comes from published content.' );
 $args = wpmain_catalog_seo_sitemap( array( 'post__not_in' => array( 99, 10 ), 'orderby' => 'ID' ), 'page' );
 check( array( 99, 10, 11, 12 ) === $args['post__not_in'] && 'ID' === $args['orderby'], 'Sitemap removes commerce pages and preserves existing exclusions.' );
-check( array() === wpmain_catalog_seo_sitemap( array(), 'product' ), 'Product sitemap is retained.' );
+check( array( 'has_password' => false ) === wpmain_catalog_seo_sitemap( array(), 'product' ), 'Public product URLs remain eligible while protected posts stay outside sitemaps.' );
 $GLOBALS['overrides']['wpmain_catalog_seo_enabled'] = false;
 check( '' === head() && array() === wpmain_catalog_seo_sitemap( array(), 'page' ), 'External owner disables fallback metadata/sitemap rules.' );
 unset( $GLOBALS['overrides']['wpmain_catalog_seo_enabled'] );

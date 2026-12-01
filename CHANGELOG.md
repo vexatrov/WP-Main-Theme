@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Preserve block boundaries in fallback search snippets, expose the social locale, and exclude protected posts from robots indexing and core sitemaps. Add opt-in defaults for shop-specific metadata and sharing images.
+
 ## 1.0.0-rc.7 / WP Store Catalog 0.8.0
 
 - Redesign the header with logo plus name, configurable social icons, left-side search, account/cart access and a separate important-pages menu with actual-page fallbacks. Retain desktop navigation in compact mode and add hover/focus/touch child-menu behavior through three native menu levels.
