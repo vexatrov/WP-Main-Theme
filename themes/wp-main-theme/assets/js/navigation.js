@@ -4,6 +4,8 @@
 	const menu = document.getElementById('primary-menu');
 	const nav = header?.querySelector('.primary-navigation');
 	const mobile = window.matchMedia('(max-width: 48rem)');
+	const desktopCompaction = header?.getAttribute('data-sticky-header') === 'desktop';
+	const canCompact = () => header && !(desktopCompaction && mobile.matches);
 	let compact = false;
 	let scheduled = false;
 	const branches = [];
@@ -67,7 +69,7 @@
 	});
 	const update = () => {
 		scheduled = false;
-		if (!header || header.contains(document.activeElement)) return;
+		if (!canCompact() || header.contains(document.activeElement)) return;
 		// Separate enter/exit thresholds avoid flicker when the header shrinks.
 		const next = compact ? window.scrollY > 32 : window.scrollY > 256;
 		if (next === compact) return;
@@ -76,18 +78,28 @@
 		sync();
 	};
 	const schedule = () => {
-		if (scheduled) return;
+		if (scheduled || !canCompact()) return;
 		scheduled = true;
 		window.requestAnimationFrame(update);
 	};
-	window.addEventListener('scroll', schedule, { passive: true });
+	const syncCompaction = () => {
+		if (canCompact()) {
+			window.addEventListener('scroll', schedule, { passive: true });
+			schedule();
+		} else {
+			window.removeEventListener('scroll', schedule);
+		}
+	};
 	header?.addEventListener('focusout', schedule);
 	if (header && 'ResizeObserver' in window) {
 		new ResizeObserver(([entry]) => {
 			document.documentElement.style.setProperty('--sticky-header-height', `${entry.target.getBoundingClientRect().height}px`);
 		}).observe(header);
 	}
-	mobile.addEventListener('change', sync);
+	mobile.addEventListener('change', () => {
+		sync();
+		syncCompaction();
+	});
 	sync();
-	update();
+	syncCompaction();
 })();

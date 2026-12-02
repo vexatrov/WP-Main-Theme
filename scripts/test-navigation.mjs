@@ -7,9 +7,9 @@ const button = { hidden: true, expanded: 'false', setAttribute(k, v) { this.expa
 const nav = { hidden: false, querySelectorAll: () => [] };
 const menu = { hidden: false };
 const media = { matches: false, addEventListener(k, fn) { handlers.resize = fn; } };
-const header = { compact: false, querySelector: () => nav, contains: (element) => element === 'inside', classList: { toggle(k, value) { header.compact = value; } }, addEventListener(k, fn) { handlers[k] = fn; } };
+const header = { compact: false, getAttribute: () => '', querySelector: () => nav, contains: (element) => element === 'inside', classList: { toggle(k, value) { header.compact = value; } }, addEventListener(k, fn) { handlers[k] = fn; } };
 const document = { activeElement: 'outside', querySelector: (selector) => selector === '.menu-toggle' ? button : header, getElementById: () => menu, addEventListener(k, fn) { handlers[k] = fn; } };
-const window = { scrollY: 0, matchMedia: () => media, addEventListener(k, fn) { handlers[k] = fn; }, requestAnimationFrame: (fn) => fn() };
+const window = { scrollY: 0, matchMedia: () => media, addEventListener(k, fn) { handlers[k] = fn; }, removeEventListener(k) { delete handlers[k]; }, requestAnimationFrame: (fn) => fn() };
 runInNewContext(readFileSync('themes/wp-main-theme/assets/js/navigation.js', 'utf8'), { document, window });
 assert.equal(button.hidden, true);
 assert.equal(nav.hidden, false);
@@ -52,3 +52,23 @@ branchHandlers.pointerleave(); assert.equal(submenu.hidden,true,'Pointer exit cl
 branchHandlers.focusin({target:branchLink}); assert.equal(submenu.hidden,false,'Keyboard focus exposes child links');
 branchHandlers.keydown({key:'Escape',stopPropagation(){}});
 branchHandlers.focusin({target:toggle}); assert.equal(submenu.hidden,true,'Escape focus does not reopen the branch');
+
+delete handlers.scroll;
+header.getAttribute = () => 'desktop';
+media.matches = true;
+window.scrollY = 500;
+runInNewContext(readFileSync('themes/wp-main-theme/assets/js/navigation.js', 'utf8'), { document, window });
+assert.equal(handlers.scroll, undefined, 'A child with desktop-only compaction does not register a mobile scroll listener');
+assert.equal(button.hidden, false);
+assert.equal(nav.hidden, true);
+media.matches = false;
+handlers.resize();
+assert.equal(typeof handlers.scroll, 'function');
+assert.equal(header.compact, true, 'Desktop compaction follows the current scroll position after resizing');
+window.scrollY = 0;
+handlers.scroll();
+assert.equal(header.compact, false);
+media.matches = true;
+handlers.resize();
+assert.equal(handlers.scroll, undefined, 'Returning to mobile detaches the listener');
+console.log('PASS: desktop-only compaction skips mobile scrolling and resumes on desktop.');
